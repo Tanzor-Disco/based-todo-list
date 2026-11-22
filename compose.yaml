@@ -1,0 +1,76 @@
+name: based-todo-lab1
+
+services:
+  frontend-build:
+    build: ./frontend
+    image: based-todo-frontend-build:lab1
+    volumes:
+      - frontend_dist:/output
+    restart: "no"
+
+  nginx:
+    image: nginx:1.28-alpine
+    ports:
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+      - ./nginx/admin.htpasswd:/etc/nginx/admin.htpasswd:ro
+      - ./nginx/admin.html:/srv/admin.html:ro
+      - ./docs:/srv/lab-docs:ro
+      - ./second-site:/srv/second-site:ro
+      - frontend_dist:/usr/share/nginx/html:ro
+    depends_on:
+      frontend-build:
+        condition: service_completed_successfully
+      backend-1:
+        condition: service_started
+      backend-2:
+        condition: service_started
+
+  backend-1:
+    build: ./backend
+    image: based-todo-backend:lab1
+    environment:
+      URI: postgres://todo:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}@postgres:5432/todo?sslmode=disable
+      LISTEN_ADDR: :8081
+      INSTANCE_ID: backend-1
+    ports:
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend-2:
+    image: based-todo-backend:lab1
+    environment:
+      URI: postgres://todo:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}@postgres:5432/todo?sslmode=disable
+      LISTEN_ADDR: :8082
+      INSTANCE_ID: backend-2
+    ports:
+      - "127.0.0.1:8082:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: todo
+      POSTGRES_USER: todo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/db/migrations/001_init.up.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U todo -d todo -h 127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  postgres_data:
+  frontend_dist:

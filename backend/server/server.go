@@ -45,20 +45,25 @@ func sendJSON[T any](w http.ResponseWriter, code int, body serverResponseBody[T]
 	}
 }
 
-func Run(URI string) error {
+func Run(URI, addr, instanceID string) error {
 	database, err := db.Connect(URI)
 	if err != nil {
 		return fmt.Errorf("Run: %w", err)
 	}
 	server := newServer(database)
 
-	http.HandleFunc("/api/register", server.handleRegister)
-	http.HandleFunc("/api/main/task/create", server.handleMainTaskCreate)
-	http.HandleFunc("/api/main/tasks", server.handleMainTasks)
-	http.HandleFunc("/api/login", server.handleLogin)
-	http.HandleFunc("/", handleStatic)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/register", server.handleRegister)
+	mux.HandleFunc("/api/main/task/create", server.handleMainTaskCreate)
+	mux.HandleFunc("/api/main/tasks", server.handleMainTasks)
+	mux.HandleFunc("/api/login", server.handleLogin)
 
-	err = http.ListenAndServe(":8080", nil)
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Backend-ID", instanceID)
+		mux.ServeHTTP(w, r)
+	})
+	log.Printf("Starting %s on %s", instanceID, addr)
+	err = http.ListenAndServe(addr, handler)
 	if err != nil {
 		return fmt.Errorf("Run: ListenAndServe: %w", err)
 	}

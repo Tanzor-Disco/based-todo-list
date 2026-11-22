@@ -41,6 +41,6 @@ func (s server) handleMainTaskCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body := newServerResponseBody(apperrors.KindErrInvalidJSON, []models.TaskID{taskID})
+	body := newServerResponseBody(apperrors.KindErrNone, []models.TaskID{taskID})
 	sendJSON(w, http.StatusOK, body)
 }
