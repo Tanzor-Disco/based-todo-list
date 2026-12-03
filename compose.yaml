@@ -14,6 +14,9 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+    restart: unless-stopped
+    cpus: 0.5
+    mem_limit: 256m
   
   postgres:
     image: postgres:18 
@@ -28,6 +31,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 128m
     
 volumes:
   postgres_data:
