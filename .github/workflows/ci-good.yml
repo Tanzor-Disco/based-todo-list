@@ -223,26 +223,8 @@
         - name: Pull images
           run: docker compose pull
 
-        - name: Start and wait for healthy service
-          run: docker compose up -d --wait --wait-timeout 120
-
-        - name: Check live service
-          run: |
-            mkdir -p deploy-evidence
-            printf '%s\n' "$APP_IMAGE" > deploy-evidence/image.txt
-
-            curl \
-              --fail \
-              --show-error \
-              --silent \
-              --include \
-              --max-time 10 \
-              --output deploy-evidence/health.txt \
-              http://127.0.0.1:18081/health
-
-            cat deploy-evidence/health.txt
-            docker compose ps > deploy-evidence/containers.txt
-            cat deploy-evidence/containers.txt
+        - name: Deploy, check live service and remember working digest
+          run: bash scripts/release.sh deploy
 
         - name: Show logs on failure
           if: failure()
